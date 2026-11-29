@@ -14,7 +14,7 @@
  * ATHANASE (09271503) sont connues (maquettes) : les autres stations ont des champs vides à compléter.
  * - HER_CORRECTIONS, herCorrection(site) : hydro-écorégions corrigées par l'OEG (30/10/2026), reportées sur les sites
  *   déjà enregistrés par la mise à niveau des tablettes (js/app/bootstrap.js).
- * - demoData(): jeu d'exemple FICTIF (documents « EXEMPLE », prestataire de démonstration).
+ * - demoData() : jeu d'exemple FICTIF (documents « EXEMPLE », prestataire de démonstration).
  * Les identifiants sont déterministes : deux appareils initialisés séparément produisent les mêmes
  * identifiants pour les mêmes objets, ce qui évite les doublons à la synchronisation.
  */
@@ -208,12 +208,13 @@ export const HER_CORRECTIONS = Object.freeze([
 ].map(c => Object.freeze(c)));
 /**
  * Correction d'hydro-écorégion à appliquer à un site enregistré (fonction pure) : l'entrée de HER_CORRECTIONS de son
- * code si son `her` vaut ENCORE l'ancienne valeur (51, nombre ou texte « 51 »), sinon null — une valeur saisie par
+ * code si c'est le site du référentiel (identifiant déterministe `site-<code>` : jamais une station créée à la main) et
+ * si son `her` vaut ENCORE l'ancienne valeur (51, nombre ou texte « 51 »), sinon null — une valeur saisie par
  * l'utilisateur (52, autre texte, champ vidé) n'est jamais remplacée.
  */
 export function herCorrection(site) {
   const c = site ? HER_CORRECTIONS.find(x => x.code === String(site.code ?? '')) : null;
-  return c && String(site.her ?? '').trim() === String(c.from) ? c : null;
+  return c && site.id === `site-${c.code}` && String(site.her ?? '').trim() === String(c.from) ? c : null;
 }
 
 /** Référentiel repris des fiches terrain OEG. */

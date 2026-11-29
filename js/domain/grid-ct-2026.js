@@ -179,7 +179,7 @@
  * rendre communes aux deux protocoles invertébrés (analyse des CCTP du 24/10/2026 ; références détaillées : champ
  * « sources » de data/attendus-ct-2026.json ; aucun extrait des CCTP dans le dépôt).
  * [CCTP] Protocole invertébrés de la station : PEZADA (zones amont) ou PEZSML (zones aval soumises à la marée) → it-F6-14
- * [CCTP] PEZSML : points communs avec le PEZADA (Surber, drague, matériel, conservation, traçabilité, identification, transport) → it-F6-5 ; it-F6-6 ; it-F6-7 ; it-F6-8 ; it-F6-9 ; it-F6-10 ; it-F6-11 ; it-F6-12 ; it-F6-13
+ * [CCTP] PEZSML : points communs avec le PEZADA (Surber, drague en repli, matériel, conservation, traçabilité, identification, transport) → it-F6-5 ; it-F6-6 ; it-F6-7 ; it-F6-8 ; it-F6-9 ; it-F6-10 ; it-F6-11 ; it-F6-12 ; it-F6-13
  * [CCTP] PEZSML : pose des substrats artificiels dans la colonne d'eau → it-F6-15
  * [CCTP] PEZSML : relève des substrats artificiels après trois semaines d'immersion → it-F6-16
  * [CCTP] Filtration de la chlorophylle a (biologie, eaux littorales, chimie, RCO) → it-F5-31

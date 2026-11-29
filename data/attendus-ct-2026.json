@@ -4119,7 +4119,7 @@
       "C": "Cinq substrats maintenus dans la colonne d’eau, date de pose notée.",
       "P": "Substrats posés conformément au protocole, mais date de pose ou dispositif non noté.",
       "NC": "Moins de cinq substrats sans justification, ou substrats non maintenus dans la colonne d’eau.",
-      "NA": "Pose contrôlée lors d’un autre passage (numéro de la tournée de la pose en observation), ou, par exception, réalisée sans le contrôleur (raison et date de pose relevée sur la fiche terrain en observation).",
+      "NA": "Pose contrôlée lors d’un autre passage, avant celui-ci (numéro de la tournée de la pose en observation), ou, par exception, réalisée sans le contrôleur (raison et date de pose relevée sur la fiche terrain en observation).",
       "refs": [
         "Protocole PEZSML (Guillemet et Clavier, 2006)",
         "CCTP du marché"
@@ -4145,7 +4145,7 @@
       "C": "Relève après trois semaines d’immersion, substrats relevés et comptés.",
       "P": "Durée d’immersion différente de trois semaines pour une raison justifiée (crue, accès) et notée, ou substrat perdu signalé.",
       "NC": "Relève nettement avant trois semaines sans justification, ou substrats manquants non signalés.",
-      "NA": "Relève contrôlée lors d’un autre passage (numéro de la tournée de la relève en observation), ou, par exception, réalisée sans le contrôleur (raison, date de relève et nombre de substrats relevés d’après la fiche terrain en observation).",
+      "NA": "Relève contrôlée lors d’un autre passage, trois semaines après la pose (date prévue de la relève en observation ; la tournée de la relève renvoie à celle de la pose), ou, par exception, réalisée sans le contrôleur (raison, date de relève et nombre de substrats relevés d’après la fiche terrain en observation).",
       "refs": [
         "Protocole PEZSML (Guillemet et Clavier, 2006)",
         "CCTP du marché"

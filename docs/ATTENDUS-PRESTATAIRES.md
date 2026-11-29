@@ -2004,7 +2004,7 @@ Invertébrés aquatiques – PEZADA ou PEZSML selon la station. Le CCTP impose l
 - **C** (conforme / satisfaisant) : Cinq substrats maintenus dans la colonne d’eau, date de pose notée.
 - **P** (perfectible) : Substrats posés conformément au protocole, mais date de pose ou dispositif non noté.
 - **NC** (non conforme) : Moins de cinq substrats sans justification, ou substrats non maintenus dans la colonne d’eau.
-- **N/A** (non applicable) : Pose contrôlée lors d’un autre passage (numéro de la tournée de la pose en observation), ou, par exception, réalisée sans le contrôleur (raison et date de pose relevée sur la fiche terrain en observation).
+- **N/A** (non applicable) : Pose contrôlée lors d’un autre passage, avant celui-ci (numéro de la tournée de la pose en observation), ou, par exception, réalisée sans le contrôleur (raison et date de pose relevée sur la fiche terrain en observation).
 - **Références :** Protocole PEZSML (Guillemet et Clavier, 2006) · CCTP du marché
 - **Sources :** CCTP BIO (marché OEG 2026-01), § II. Prélèvement des invertébrés aquatiques, p. 26 · CCTP RCO (marché OEG 2026-04), § Lot 2, prélèvement des invertébrés aquatiques, p. 35
 - **À préciser (OEG) :** Calendrier de la pose et de la relève (trois semaines d’intervalle) pour le lot 2 du RCO, dont les prélèvements d’une station ont lieu le même jour lors d’une campagne unique : à préciser par l’OEG.
@@ -2018,7 +2018,7 @@ Invertébrés aquatiques – PEZADA ou PEZSML selon la station. Le CCTP impose l
 - **C** (conforme / satisfaisant) : Relève après trois semaines d’immersion, substrats relevés et comptés.
 - **P** (perfectible) : Durée d’immersion différente de trois semaines pour une raison justifiée (crue, accès) et notée, ou substrat perdu signalé.
 - **NC** (non conforme) : Relève nettement avant trois semaines sans justification, ou substrats manquants non signalés.
-- **N/A** (non applicable) : Relève contrôlée lors d’un autre passage (numéro de la tournée de la relève en observation), ou, par exception, réalisée sans le contrôleur (raison, date de relève et nombre de substrats relevés d’après la fiche terrain en observation).
+- **N/A** (non applicable) : Relève contrôlée lors d’un autre passage, trois semaines après la pose (date prévue de la relève en observation ; la tournée de la relève renvoie à celle de la pose), ou, par exception, réalisée sans le contrôleur (raison, date de relève et nombre de substrats relevés d’après la fiche terrain en observation).
 - **Références :** Protocole PEZSML (Guillemet et Clavier, 2006) · CCTP du marché
 - **Sources :** CCTP BIO (marché OEG 2026-01), § II. Prélèvement des invertébrés aquatiques, p. 26 · CCTP RCO (marché OEG 2026-04), § Lot 2, prélèvement des invertébrés aquatiques, p. 35
 

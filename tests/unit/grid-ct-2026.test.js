@@ -871,6 +871,7 @@ test('hydro-écorégions corrigées par l’OEG (30/10/2026) : quatre stations e
   deepEq([51, '51', ' 51 ', 52, '52', '', null, undefined, 'HER 51', 15].map(her => herCorrection(site('09271707', her))?.to ?? null),
     [52, 52, 52, null, null, null, null, null, null, null]);
   eq(herCorrection(site('09160201', 51)), null, 'autre station en HER 51 (Acarouany) : inchangée');
+  eq(herCorrection({ id: 'site-manuel-1', code: '09271707', her: 51 }), null, 'station créée à la main avec le même code : jamais corrigée');
   eq(herCorrection(null), null);
   eq(invertebrateProtocol({ ...site('09241209', 51), her: herCorrection(site('09241209', 51)).to }), 'PEZADA', 'après correction : PEZADA proposé');
 });

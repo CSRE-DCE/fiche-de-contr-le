@@ -314,6 +314,8 @@ test('attendus : réponses de l’OEG du 30/10/2026 — PEZSML (Surber en plus d
   assert(/porte sur la pose et sur la relève/.test(c['it-F6-15'].verification) && /assiste à la pose/.test(c['it-F6-15'].verification), 'F6.15 : pose contrôlée');
   assert(/assiste à la relève/.test(c['it-F6-16'].verification) && /contrôlées toutes deux/.test(c['it-F6-16'].verification), 'F6.16 : relève contrôlée');
   for (const id of ['it-F6-15', 'it-F6-16']) assert(/autre passage/.test(c[id].NA) && /par exception/.test(c[id].NA), `${id} : N/A si l’opération est contrôlée lors d’un autre passage, ou par exception`);
+  // Chronologie : la tournée de la relève renvoie à celle de la pose (déjà connue) ; à la pose, la relève est seulement prévue
+  assert(/numéro de la tournée de la pose/.test(c['it-F6-15'].NA) && /date prévue de la relève/.test(c['it-F6-16'].NA) && !/numéro de la tournée de la relève/.test(c['it-F6-16'].NA), 'N/A de F6.15 et F6.16 : chronologie de la pose et de la relève');
   const intro = data.feuilles['6'].intro;
   assert(/la pose \(F6\.15\) et sur la relève \(F6\.16\)/.test(intro) && /assiste aux deux opérations/.test(intro) && /ne servent qu’en cas de difficulté au Surber/.test(intro), 'introduction de la feuille 6');
   const prep = data.preparation.bio.find(g => g.titre === 'Invertébrés – PEZADA / PEZSML').elements.join(' | ');

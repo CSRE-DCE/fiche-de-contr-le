@@ -191,17 +191,22 @@ export async function upgradeDefaultGrids() {
  * Hydro-écorégions corrigées par l'OEG (HER_CORRECTIONS, js/domain/seed.js : 51 → 52 pour Crique Grillon, Fourmi,
  * Parare et Saut Alexis, donc protocole invertébrés PEZADA) reportées sur les sites déjà enregistrés : le champ `her`
  * n'est corrigé QUE s'il vaut encore l'ancienne valeur (herCorrection : une valeur saisie par l'utilisateur n'est jamais
- * remplacée) ; aucun autre champ du site. Une écriture par site (store.put : journal avec le motif, file d'envoi).
- * DÉTERMINISTE (même contenu sur deux tablettes : aucun conflit à l'échange) et IDEMPOTENTE. Les tournées ne sont
- * JAMAIS modifiées : celles déjà commencées gardent leur instantané et leurs réponses (F6.14 et F3.10 y gardent leur
- * valeur ; la feuille propose la valeur de la fiche station, appliquée seulement sur appui) ; les nouvelles tournées
- * reçoivent PEZADA en F6.14. Retourne les sites corrigés : [{ id, code, from, to }].
+ * remplacée) ET s'il n'a jamais été modifié sur ce site (journal : aucune entrée portant un changement de `her`, qu'elle
+ * vienne de cette correction ou d'une saisie) — une valeur remise à 51 par un agent après la correction n'est donc
+ * jamais recorrigée ; aucun autre champ du site. Une écriture par site (store.put : journal avec le motif, file
+ * d'envoi). DÉTERMINISTE (même contenu sur deux tablettes : aucun conflit à l'échange) et IDEMPOTENTE. Les tournées ne
+ * sont JAMAIS modifiées : celles déjà commencées gardent leur instantané et leurs réponses (F6.14 et F3.10 y gardent
+ * leur valeur ; la feuille propose la valeur de la fiche station, appliquée seulement sur appui) ; les nouvelles
+ * tournées reçoivent PEZADA en F6.14. Retourne les sites corrigés : [{ id, code, from, to }].
  */
 export async function correctStationHer() {
   const out = [];
-  for (const site of store.all('site')) {
-    const c = herCorrection(site);
-    if (!c) continue;
+  const todo = store.all('site').map(site => ({ site, c: herCorrection(site) })).filter(x => x.c);
+  if (!todo.length) return out;
+  // Sites dont l'hydro-écorégion a déjà été modifiée (correction déjà faite, saisie d'un agent) : jamais corrigés.
+  const touched = new Set(store.all('trail').filter(t => t.entityType === 'site' && (t.changes || []).some(ch => ch.path === 'her')).map(t => t.entityId));
+  for (const { site, c } of todo) {
+    if (touched.has(site.id)) continue;
     await store.put('site', { ...site, her: c.to }, {
       action: 'seed',
       reason: `Hydro-écorégion corrigée par l’OEG (30/10/2026) : ${c.from} → ${c.to} (protocole invertébrés PEZADA) ; tournées existantes inchangées`
@@ -217,7 +222,8 @@ export async function correctStationHer() {
  * - grilles par défaut enregistrées mises à niveau (upgradeDefaultGrids : nouvelle version, turbidité en NTU) ;
  * - référentiel « Réseaux de surveillance » : réseaux par défaut et unité NTU installés s'ils manquent, puis un réseau
  *   créé pour chaque code utilisé par une station ou une campagne sans réseau enregistré (aucune station réécrite) ;
- * - hydro-écorégions corrigées par l'OEG (correctStationHer : 51 → 52 pour quatre stations, si elles valent encore 51) ;
+ * - hydro-écorégions corrigées par l'OEG (correctStationHer : 51 → 52 pour quatre stations, si elles valent encore 51
+ *   et n'ont jamais été modifiées) ;
  * - si le référentiel des stations est installé : ajoute les prestataires, sites (dont les 17 points d'eaux
  *   souterraines), points et campagnes manquants, complète les sites (types de tournée, code BSS, compartiments,
  *   nature / usage / aquifère), installe les programmes BIO 2026 et cours d'eau 2026 manquants et rattache à la

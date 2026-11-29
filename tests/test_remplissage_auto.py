@@ -30,10 +30,16 @@ les feuilles d'une tournée et reprise, à la demande, des réponses de la stati
      stations distinctes, saisie de Bruno conservée entière (jamais marquée « repris »), valeur écartée gardée dans le
      rapport de conflits, aucune reprise à la réception (la station ajoutée reçoit seulement une proposition),
      double réception sans effet.
+  5. test_hydroecoregions_corrigees (réponses de l'OEG du 30/10/2026) : Crique Grillon, Fourmi, Parare et Saut Alexis en
+     hydro-écorégion 52 (PEZADA) ; tablette installée avant la correction : trois stations corrigées par
+     upgradeReferentiel2026 (journal, file d'envoi), saisie d'un agent et autre station en HER 51 jamais remplacées,
+     tournées en cours et signée intactes, F6.14 de la tournée en cours seulement proposé (« Proposé (fiche station) :
+     PEZADA », appliqué sur appui), nouvelle tournée en PEZADA, idempotence, valeur remise à 51 jamais recorrigée.
 """
 import pytest
 
 from helpers import ATHANASE, EXCHANGE_PASSWORD, answer_required, create_tour, goto_hash, js, open_setup, setup_standalone
+from test_parcours import sign_and_lock
 from test_tablette_partagee import PW, SAKOURA, add_agent, attr, click_status, login, pdf_texts, switch_agent
 
 ACAROUANY = 'site-09160201'
@@ -381,3 +387,104 @@ def test_echange_sans_doublon_ni_perte(make_page, app_url, tmp_path):
     preview, report = receive(t2, f3)
     assert 'déjà été reçu' in preview and 'aucun changement' in report, (preview, report)
     assert js(t2, "return JSON.stringify(store.get('audit', arg));", aid) == before
+
+
+# ---------------------------------------------------------------------------------------------------------------
+GRILLON, FOURMI, PARARE, ALEXIS = 'site-09241209', 'site-09281704', 'site-09261522', 'site-09271707'
+HER_FIXED = (GRILLON, FOURMI, PARARE, ALEXIS)
+
+
+def upgrade(page):
+    return js(page, "return (await import('./js/app/bootstrap.js')).upgradeReferentiel2026();")
+
+
+def hers(page, ids):
+    return js(page, "return arg.map(id => store.get('site', id).her);", list(ids))
+
+
+def site_outbox(page):
+    return js(page, "await store.flush(); const { idb } = await import('./js/core/db.js'); return (await idb.keys('outbox')).map(String).filter(k => k.startsWith('site:')).sort();")
+
+
+def audit_seal(page, audit_id):
+    return js(page, """const a = store.get('audit', arg);
+        return { responses: JSON.stringify(a.responses), updatedAt: a.updatedAt, lock: (a.lock || {}).contentHash || null, ok: (await A.verifyAuditSeal(a)).ok };""", audit_id)
+
+
+@pytest.mark.lent
+def test_hydroecoregions_corrigees(page, app_url):
+    """Réponses de l'OEG du 30/10/2026 : Crique Grillon, Fourmi, Parare et Saut Alexis en hydro-écorégion 52 (PEZADA).
+
+    Installation récente : HER 52 du référentiel, rien à corriger. Tablette installée avant la correction (HER 51
+    installée par le référentiel, comme sur une tablette en service ; Saut Alexis remis à 51 par un agent) : tournée en
+    cours sur Parare (F6.14 = PEZSML, F6.15 affiché) et tournée signée sur Fourmi. upgradeReferentiel2026 corrige trois
+    stations (journal, file d'envoi), jamais la saisie de l'agent ni une autre station en HER 51 ; tournées intactes
+    (réponses, date de modification, sceau) ; F6.14 de la tournée en cours : « Proposé (fiche station) : PEZADA »,
+    appliqué sur appui seulement (F6.15 masqué ensuite) ; nouvelle tournée : PEZADA pré-rempli ; idempotence (aucune
+    écriture) ; valeur remise à 51 par un agent après la correction : jamais recorrigée.
+    """
+    setup_standalone(page, app_url, name='Alice Dupont', username='adupont')
+    # ----- Installation récente : référentiel corrigé, rien à faire
+    assert hers(page, HER_FIXED) == [52, 52, 52, 52]
+    other = hers(page, [ACAROUANY])[0]
+    assert str(other) == '51', 'Acarouany : autre station en HER 51'
+    assert upgrade(page)['upgraded'] is False, 'installation récente : déjà à jour'
+
+    # ----- Tablette installée avant la correction : HER 51 installée par le référentiel (écriture groupée, comme
+    # l'installation d'origine), en nombre ou en texte ; Saut Alexis remis à 51 par un agent (saisie au journal).
+    js(page, """const sites = arg.map(([id, her]) => ({ ...structuredClone(store.get('site', id)), her }));
+        await store.bulkPut('site', sites, { reason: 'Test : référentiel d’une tablette installée avant la correction', action: 'seed' });
+        const s = store.get('site', 'site-09271707'); await store.put('site', { ...s, her: 51 }, { reason: 'Test : hydro-écorégion saisie par un agent' });""",
+       [[GRILLON, 51], [FOURMI, '51'], [PARARE, 51]])
+    assert hers(page, HER_FIXED) == [51, '51', 51, 51]
+    S_PARARE, S_FOURMI = '09261522', '09281704'
+    # Tournée en cours sur Parare (commencée avant la mise à niveau) : PEZSML proposé d'après l'ancienne HER.
+    cur = create_tour(page, 'bio', [PARARE], 'prov-HYDRECO')['id']
+    assert resp(page, cur, f'it-F6-14@{S_PARARE}')['value'] == 'PEZSML'
+    # Tournée signée et verrouillée sur Fourmi.
+    signed = create_tour(page, 'bio', [FOURMI], 'prov-HYDRECO')['id']
+    assert resp(page, signed, f'it-F6-14@{S_FOURMI}')['value'] == 'PEZSML'
+    answer_required(page, signed)
+    sign_and_lock(page, signed)
+    before = {a: audit_seal(page, a) for a in (cur, signed)}
+    assert before[signed]['ok'] and before[signed]['lock'], before[signed]
+
+    # ----- Mise à niveau
+    res = upgrade(page)
+    assert res['upgraded'] and res['herCorrected'] == 3 and not res.get('error'), res
+    assert hers(page, HER_FIXED) == [52, 52, 52, 51], 'trois stations corrigées ; saisie de l’agent (Saut Alexis) conservée'
+    assert str(hers(page, [ACAROUANY])[0]) == '51', 'autre station en HER 51 inchangée'
+    trail = js(page, """return store.all('trail').filter(t => t.entityType === 'site' && /Hydro-écorégion corrigée par l’OEG/.test(t.reason || ''))
+        .map(t => [t.entityId, t.action, t.reason, t.changes.map(c => [c.path, c.before, c.after])]).sort();""")
+    assert [t[0] for t in trail] == sorted([GRILLON, FOURMI, PARARE]), trail
+    for _, action, reason, changes in trail:
+        assert action == 'seed' and '(30/10/2026) : 51 → 52' in reason and 'tournées existantes inchangées' in reason, reason
+        assert len(changes) == 1 and changes[0][0] == 'her' and str(changes[0][1]) == '51' and changes[0][2] == 52, changes
+    assert {f'site:{s}' for s in (GRILLON, FOURMI, PARARE)} <= set(site_outbox(page)), 'stations corrigées envoyées à l’autre tablette'
+    # Tournées jamais modifiées : réponses, date de modification, sceau de la tournée signée.
+    assert {a: audit_seal(page, a) for a in (cur, signed)} == before
+
+    # ----- Tournée en cours : F6.14 seulement proposé (appliqué sur appui), F6.15 / F6.16 masqués ensuite
+    goto_hash(page, f'#/audit/{cur}/feuille-6@{S_PARARE}')
+    assert row(page, f'it-F6-15@{S_PARARE}').is_visible(), 'PEZSML : pose des substrats affichée'
+    btn = take(page, f'it-F6-14@{S_PARARE}', 'PEZADA')
+    assert 'Proposé (fiche station) : PEZADA' in ' '.join(btn.inner_text().split())
+    assert resp(page, cur, f'it-F6-14@{S_PARARE}')['value'] == 'PEZSML', 'rien n’est écrit avant l’appui'
+    btn.click()
+    wait_value(page, cur, f'it-F6-14@{S_PARARE}', 'PEZADA')
+    assert resp(page, cur, f'it-F6-14@{S_PARARE}')['byName'] == 'Alice Dupont'
+    for item in (f'it-F6-15@{S_PARARE}', f'it-F6-16@{S_PARARE}'):
+        page.wait_for_selector(f'[id={attr("row-" + item)}], [id={attr("card-" + item)}]', state='detached')
+    # Nouvelle tournée : PEZADA pré-rempli
+    new = create_tour(page, 'bio', [PARARE], 'prov-HYDRECO')['id']
+    r = resp(page, new, f'it-F6-14@{S_PARARE}')
+    assert r['value'] == 'PEZADA' and r['prefilled'], r
+
+    # ----- Idempotence : aucune écriture, aucune entrée de journal, rien de plus à envoyer
+    n_trail, box = js(page, "await store.flush(); return store.all('trail').length;"), site_outbox(page)
+    again = upgrade(page)
+    assert again['upgraded'] is False and 'herCorrected' not in again and not again.get('error'), again
+    assert js(page, "await store.flush(); return store.all('trail').length;") == n_trail and site_outbox(page) == box
+    # Valeur remise à 51 par un agent après la correction : jamais recorrigée.
+    js(page, "const s = store.get('site', arg); await store.put('site', { ...s, her: 51 }, { reason: 'Test : hydro-écorégion remise à 51 par un agent' });", GRILLON)
+    assert 'herCorrected' not in upgrade(page) and hers(page, [GRILLON]) == [51]
