@@ -4,3 +4,5 @@ __pycache__/
 test-results/
 .venv/
 node_modules/
+# Outils du bureau (tools/bureau) : archive, fichiers reçus, photos, synthèses et sauvegardes — jamais dans le dépôt public
+tools/bureau/donnees-bureau*/

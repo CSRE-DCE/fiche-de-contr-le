@@ -10,6 +10,7 @@ Documents complémentaires :
 
 - [docs/GUIDE-GITHUB.md](docs/GUIDE-GITHUB.md) : guide pas à pas de GitHub pour débutant (publier l’application, ajouter des fichiers, GitHub Desktop, VS Code, archiver des rapports dans le dépôt privé) ;
 - [docs/ATTENDUS-PRESTATAIRES.md](docs/ATTENDUS-PRESTATAIRES.md) : fiche des attendus des prestataires (ce qui est attendu pour chaque point de contrôle, comment le contrôleur le vérifie, comment coter C / P / NC / N/A ; liste de préparation de la tournée) ;
+- [docs/OUTILS-BUREAU.md](docs/OUTILS-BUREAU.md) : **outils du bureau** (Python, sur PC ou tablette, sans rien installer d’autre) : recevoir les fichiers des tablettes dans une archive centrale, synthèses Excel (notes sur 20, écarts par prestataire et par réseau), sauvegardes ;
 - [docs/DEVELOPPEMENT.md](docs/DEVELOPPEMENT.md) : architecture, format du fichier d’échange entre tablettes et règles de développement (pour les personnes qui modifient le code) ; en annexe technique, la synchronisation par GitHub, non utilisée à l’OEG ;
 - [docs/charte.html](docs/charte.html) : charte graphique « vivante » (composants réels de l’application) ; [docs/maquettes/](docs/maquettes/) : maquettes des 9 feuilles d’origine.
 
@@ -18,7 +19,7 @@ Documents complémentaires :
 1. [Présentation](#présentation)
 2. [Fonctionnalités](#fonctionnalités)
 3. [Utiliser l’application](#utiliser-lapplication)
-4. [Deux tablettes pour quatre agents](#deux-tablettes-pour-quatre-agents) : une session par agent, mise en service des deux tablettes, au quotidien, échanges par fichier, conflits, tablette perdue
+4. [Deux tablettes pour quatre agents](#deux-tablettes-pour-quatre-agents) : une session par agent, mise en service des deux tablettes, au quotidien, échanges par fichier, bureau (archive et synthèses Excel), conflits, tablette perdue
 5. [Publier le site avec GitHub Pages](#publier-le-site-avec-github-pages)
 6. [Travailler sans Node : VS Code ou Python](#travailler-sans-node--vs-code-ou-python)
 7. [Ajouter ou modifier des fichiers sur GitHub](#ajouter-ou-modifier-des-fichiers-sur-github)
@@ -274,6 +275,12 @@ Sur certaines tablettes Android, le fichier est partagé sous le nom `….oegct.
 - **Historique** : Échanges entre tablettes › « Historique des échanges » (date, sens, tablette, agent, contenu) ; chaque envoi et chaque réception sont aussi tracés au journal d’audit.
 - Les anciens paquets de données (`donnees_audit_….json`, écran Export) sont acceptés par « Recevoir un fichier ».
 
+### Le bureau : archive centrale et synthèses Excel
+
+Au bureau, les **outils Python** de `tools/bureau` (PC Windows, Mac, Linux ou tablette Android avec Pydroid 3, sans rien installer d’autre que Python) reçoivent les fichiers d’échange des tablettes dans une **archive centrale** (tournées, écarts, photos), produisent des **classeurs Excel de synthèse** (notes sur 20, écarts, moyennes par prestataire et par réseau) et font les **sauvegardes**. Ils ne renvoient jamais rien aux tablettes. Mode d’emploi : [docs/OUTILS-BUREAU.md](docs/OUTILS-BUREAU.md).
+
+**Règle à suivre sur les tablettes** : l’envoi est **incrémental** (seulement ce qui a changé depuis le dernier envoi) et une tablette ne renvoie pas ce qu’elle a reçu de l’autre. **Chaque fichier envoyé doit donc aussi aller au bureau** : un e-mail adressé au collègue **et** au bureau, ou « Enregistrer le fichier » puis partage du même fichier aux deux. En cas d’oubli (l’état du bureau signale alors un « journal incomplet »), **« Tout envoyer »** vers le bureau rattrape tout, sans rien compter deux fois.
+
 ### Conflits
 
 Un **conflit** survient quand **la même valeur** (par exemple la cote d’un même point) a été modifiée **sur les deux tablettes** entre deux échanges. À la réception :
@@ -442,7 +449,7 @@ python -m playwright install chromium      # une seule fois (sous Linux : --with
 python -m pytest
 ```
 
-`python -m pytest -q` donne un affichage condensé ; `python -m pytest -m "not lent"` saute les tests longs (tournées complètes, PDF) ; la variable d’environnement `HEADED=1` affiche le navigateur pendant les tests. Ces tests ouvrent l’application dans un Chromium sans fenêtre : tests unitaires, parcours de l’application, tablette partagée et tournée en binôme (`tests/test_tablette_partagee.py`), échange par fichier entre deux tablettes (`tests/test_echange_tablettes.py` : deux navigateurs indépendants), réseaux de surveillance et turbidité en NTU (`tests/test_reseaux.py` : mises à niveau, imports, fusion entre deux tablettes, tournée signée intacte), demandes de l’OEG d’octobre 2026 (`tests/test_demandes_oeg.py` : « Annuler la tournée » par un contrôleur du binôme sur tablette et téléphone, opérateurs ajoutés sans doublon, « Prendre une photo » / « Importer depuis la galerie » avec la date de prise de vue, logo de l’application dans les écrans, les PDF et sur l’autre tablette ; `tests/test_coordonnees_utm.py` : saisie en UTM 21N convertie en UTM 22N sur la fiche d’une station et sur les feuilles, tablette et téléphone, relevé GPS, alertes, import de stations, tournée signée intacte, échange entre deux tablettes ; `tests/test_doublons.py` : grille CT-2026 1.2 sans doublon ni redondance, mise à niveau d’une tablette en 1.1 avec une tournée signée intacte, fenêtre « Aide et attendu », menus, PDF ; `tests/test_remplissage_auto.py` : remplissage automatique entre les feuilles d’une tournée à deux stations, saisie de l’agent conservée, valeurs proposées, fiche de station corrigée, reprise de la station précédente, tournée signée intacte, échange entre deux tablettes sans doublon ni perte) et, pour le mode équipe GitHub conservé dans le code mais non utilisé à l’OEG, synchronisation entre deux appareils avec un faux serveur GitHub (`tests/test_sync_github.py`, `tests/fake_github.py`, sans réseau). Ils tournent aussi automatiquement sur GitHub à chaque envoi (onglet Actions).
+`python -m pytest -q` donne un affichage condensé ; `python -m pytest -m "not lent"` saute les tests longs (tournées complètes, PDF) ; la variable d’environnement `HEADED=1` affiche le navigateur pendant les tests. Ces tests ouvrent l’application dans un Chromium sans fenêtre : tests unitaires, parcours de l’application, tablette partagée et tournée en binôme (`tests/test_tablette_partagee.py`), échange par fichier entre deux tablettes (`tests/test_echange_tablettes.py` : deux navigateurs indépendants), réseaux de surveillance et turbidité en NTU (`tests/test_reseaux.py` : mises à niveau, imports, fusion entre deux tablettes, tournée signée intacte), demandes de l’OEG d’octobre 2026 (`tests/test_demandes_oeg.py` : « Annuler la tournée » par un contrôleur du binôme sur tablette et téléphone, opérateurs ajoutés sans doublon, « Prendre une photo » / « Importer depuis la galerie » avec la date de prise de vue, logo de l’application dans les écrans, les PDF et sur l’autre tablette ; `tests/test_coordonnees_utm.py` : saisie en UTM 21N convertie en UTM 22N sur la fiche d’une station et sur les feuilles, tablette et téléphone, relevé GPS, alertes, import de stations, tournée signée intacte, échange entre deux tablettes ; `tests/test_doublons.py` : grille CT-2026 1.2 sans doublon ni redondance, mise à niveau d’une tablette en 1.1 avec une tournée signée intacte, fenêtre « Aide et attendu », menus, PDF ; `tests/test_remplissage_auto.py` : remplissage automatique entre les feuilles d’une tournée à deux stations, saisie de l’agent conservée, valeurs proposées, fiche de station corrigée, reprise de la station précédente, tournée signée intacte, échange entre deux tablettes sans doublon ni perte ; `tests/test_outils_bureau.py` : outils du bureau — AES-GCM en Python pur sur les vecteurs officiels, fichiers produits par l’application lus au bureau, notes identiques à l’application, mauvais mot de passe, fichier altéré, double réception, versions concurrentes de deux tablettes, fichier manquant rattrapé par « Tout envoyer », synthèse Excel, sauvegarde et restauration) et, pour le mode équipe GitHub conservé dans le code mais non utilisé à l’OEG, synchronisation entre deux appareils avec un faux serveur GitHub (`tests/test_sync_github.py`, `tests/fake_github.py`, sans réseau). Ils tournent aussi automatiquement sur GitHub à chaque envoi (onglet Actions).
 
 ---
 
@@ -471,6 +478,7 @@ vendor/                 bibliothèques embarquées : Leaflet (carte), jsQR (QR c
 docs/                   guides, charte graphique, maquettes des feuilles
 tests/                  tests unitaires navigateur (tests/unit) et tests pytest
 tools/                  outils Python : serveur local, vérification, incrément de version
+tools/bureau/           outils du bureau : archive centrale, synthèses Excel, sauvegardes (docs/OUTILS-BUREAU.md)
 .github/workflows/      vérification automatique (GitHub Actions)
 .vscode/                tâches VS Code
 .nojekyll               publication GitHub Pages sans transformation

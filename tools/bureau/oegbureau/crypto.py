@@ -256,14 +256,16 @@ class _Ghash:
         frm = int.from_bytes
         if self.large:
             m16, r16 = self.m16, self.r16
-            for i in range(0, full, 16):
+            for i in range(0, full, 16):                # Horner sur 8 mots de 16 bits (boucle déroulée)
                 v = y ^ frm(data[i:i + 16], 'big')
                 z = m16[v & 0xFFFF]
-                v >>= 16
-                for _ in range(7):
-                    z = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[v & 0xFFFF]
-                    v >>= 16
-                y = z
+                z = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[(v >> 16) & 0xFFFF]
+                z = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[(v >> 32) & 0xFFFF]
+                z = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[(v >> 48) & 0xFFFF]
+                z = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[(v >> 64) & 0xFFFF]
+                z = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[(v >> 80) & 0xFFFF]
+                z = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[(v >> 96) & 0xFFFF]
+                y = (z >> 16) ^ r16[z & 0xFFFF] ^ m16[v >> 112]
         else:
             m8, r8 = self.m8, _R8
             for i in range(0, full, 16):
@@ -285,14 +287,49 @@ class _Ghash:
 # ---------------------------------------------------------------------------------------------------------------
 # AES-GCM
 # ---------------------------------------------------------------------------------------------------------------
+_ACCEL = None
+
+
 def _accel():
+    """Paquet « cryptography » utilisable (vérifié sur un vecteur officiel), sinon None. Une installation abîmée
+    (bibliothèque manquante, erreur au chargement) est ignorée : le code Python pur prend le relais."""
+    global _ACCEL
     if os.environ.get('OEG_BUREAU_PUR') == '1':
         return None
+    if _ACCEL is None:
+        _ACCEL = _sans_stderr(_charger_accelerateur)
+    return _ACCEL or None
+
+
+def _sans_stderr(fn):
+    """Appelle fn() sans laisser la partie compilée d'un paquet abîmé écrire sur la console (sortie d'erreur)."""
     try:
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: F401
-        return AESGCM
+        fd = sys.stderr.fileno()
+        saved, null = os.dup(fd), os.open(os.devnull, os.O_WRONLY)
     except Exception:
-        return None
+        return fn()
+    try:
+        sys.stderr.flush()
+        os.dup2(null, fd)
+        return fn()
+    finally:
+        os.dup2(saved, fd)
+        os.close(saved)
+        os.close(null)
+
+
+def _charger_accelerateur():
+    try:
+        from cryptography.exceptions import InvalidTag
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        if AESGCM(bytes(32)).encrypt(bytes(12), b'', None).hex() != '530f8afbc74536b9a963b4f1c4cb738b':
+            raise ValueError('vecteur GCM n° 13 incorrect')
+        return {'AESGCM': AESGCM, 'Cipher': Cipher, 'algorithms': algorithms, 'modes': modes, 'InvalidTag': InvalidTag}
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException:                          # y compris les paniques de la partie compilée du paquet
+        return False
 
 
 def accelerateur():
@@ -313,9 +350,10 @@ class GcmFlux:
         iv, aad = bytes(iv), bytes(aad or b'')
         self.chiffrer = chiffrer
         self._ctx = None
-        if not pur and _accel() and len(iv) == 12:
-            from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-            c = Cipher(algorithms.AES(bytes(key)), modes.GCM(iv))
+        acc = None if pur else _accel()
+        if acc and len(iv) == 12:
+            self._invalid = acc['InvalidTag']
+            c = acc['Cipher'](acc['algorithms'].AES(bytes(key)), acc['modes'].GCM(iv))
             self._ctx = c.encryptor() if chiffrer else c.decryptor()
             if aad:
                 self._ctx.authenticate_additional_data(aad)
@@ -376,10 +414,9 @@ class GcmFlux:
             if self.chiffrer:
                 self._ctx.finalize()
                 return self._ctx.tag
-            from cryptography.exceptions import InvalidTag
             try:
                 self._ctx.finalize_with_tag(bytes(tag or b''))
-            except (InvalidTag, ValueError):
+            except (self._invalid, ValueError):
                 raise TagInvalide('authentification AES-GCM en échec') from None
             return bytes(tag)
         self.gh.pad()
@@ -396,7 +433,7 @@ def gcm_encrypt(key, iv, plaintext, aad=b'', pur=False):
     """Chiffré || tag (16 octets), comme WebCrypto (AES-GCM, tag de 128 bits)."""
     accel = None if pur else _accel()
     if accel and len(iv) == 12:
-        return accel(bytes(key)).encrypt(bytes(iv), bytes(plaintext), bytes(aad) or None)
+        return accel['AESGCM'](bytes(key)).encrypt(bytes(iv), bytes(plaintext), bytes(aad) or None)
     g = GcmFlux(key, iv, True, aad, taille_prevue=len(plaintext), pur=True)
     return g.update(plaintext) + g.finalize()
 
@@ -408,10 +445,9 @@ def gcm_decrypt(key, iv, data, aad=b'', pur=False):
         raise TagInvalide('contenu chiffré trop court')
     accel = None if pur else _accel()
     if accel and len(iv) == 12:
-        from cryptography.exceptions import InvalidTag
         try:
-            return accel(bytes(key)).decrypt(bytes(iv), data, bytes(aad) or None)
-        except InvalidTag:
+            return accel['AESGCM'](bytes(key)).decrypt(bytes(iv), data, bytes(aad) or None)
+        except accel['InvalidTag']:
             raise TagInvalide('authentification AES-GCM en échec') from None
     ct, tag = data[:-16], data[-16:]
     g = GcmFlux(key, iv, False, aad, taille_prevue=len(ct), pur=True)
