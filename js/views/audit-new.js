@@ -246,7 +246,7 @@ function tourForm(q) {
             <button type="button" class="${d.kind === 'planifie' ? 'sel brand' : ''}" data-act="setKind" data-v="planifie" aria-pressed="${d.kind === 'planifie'}"><span class="k">${icon('calendar', { size: 18 })}</span>Avec rendez-vous</button></div></div>
         </div></section>
 
-      <section class="card">${step(4, 'Contrôleurs OEG de la tournée', 'binôme ou équipe de l’OEG')}
+      <section class="card">${step(4, 'Contrôleurs OEG de la tournée', 'vous êtes coché d’office ; collègues du binôme si besoin')}
         ${controllersHTML(d)}</section>
 
       <section class="card">${step(5, 'Stations de la tournée', 'dans l’ordre de passage')}
@@ -260,13 +260,13 @@ function tourForm(q) {
           <div id="anCands">${candidatesHTML(d)}</div>
         </div></section>
 
-      <section class="card">${step(6, 'Compartiments à contrôler')}
+      <section class="card">${step(6, 'Compartiments à contrôler', 'pré-cochés selon les stations')}
         ${typeDefs.some(t => t.compartments.length > 1)
           ? html`<div class="checks an-comps">${(grid.compartments || []).filter(c => c.always || typeDefs.some(t => t.compartments.includes(c.key))).map(c => html`<label class="check ${comps.includes(c.key) ? 'sel' : ''}"><input type="checkbox" value="${c.key}" data-change="setComp" ${comps.includes(c.key) ? 'checked' : ''} ${c.always || forced(c.key) ? 'disabled' : ''}> ${icon(c.icon || 'check', { size: 20 })} ${c.label}</label>`)}</div>
             <p class="note">Pré-cochés selon les compartiments des stations choisies ; l’organisation, la sécurité et la traçabilité sont toujours contrôlées.${mixed ? ' La physico-chimie (mesures in situ, prélèvement, conservation et transport) est commune à la biologie et à la chimie : contrôlée une seule fois par station.' : ''}</p>`
           : html`<ul class="an-fixed">${(grid.compartments || []).filter(c => comps.includes(c.key)).map(c => html`<li>${icon(c.icon || 'check', { size: 20 })}${c.label}</li>`)}</ul>`}</section>
 
-      <section class="card" id="anOperators">${step(7, 'Préleveurs du prestataire', 'opérateurs contrôlés')}
+      <section class="card" id="anOperators">${step(7, 'Préleveurs du prestataire', 'facultatif ici : modifiable dans la tournée (feuille Organisation)')}
         ${!d.providerId ? html`<p class="note">Choisissez d’abord le prestataire.</p>`
           : html`${ops.length ? html`<div class="checks an-ops">${ops.map(o => { const on = (d.operatorIds || []).includes(o.id); return html`<label class="check ${on ? 'sel' : ''}"><input type="checkbox" value="${o.id}" data-change="setOps" ${on ? 'checked' : ''}><span class="as-op-ini">${o.code || '?'}</span><span class="as-op-txt"><b>${operatorDisplay(o)}</b>${o.function ? html`<small>${o.function}</small>` : ''}</span></label>`; })}</div>`
               : html`<p class="note">Aucun opérateur enregistré pour ce prestataire.</p>`}

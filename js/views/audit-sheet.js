@@ -407,7 +407,7 @@ function pendingButton(c, cur, qItem) {
   const nx = nextPending(c, cur, qItem);
   if (!nx) return '';
   const where = `${nx.item.no ? nx.item.no + ' · ' : ''}${nx.sheet.tab || nx.sheet.title}${nx.sheet.station && c.multi ? ' · ' + nx.sheet.station.name : ''}`;
-  return html`<a class="btn accent lg as-next-todo" id="nextTodo" href="#/audit/${c.audit.id}/${sheetStep(nx.sheet)}?item=${encodeURIComponent(nx.item.id)}" title="Aller au point suivant à renseigner (${where}) : point sans réponse, ou P / NC sans observation"><span class="as-fl">À renseigner (${left})</span><small>${where}</small></a>`;
+  return html`<a class="btn accent lg as-next-todo" id="nextTodo" href="#/audit/${c.audit.id}/${sheetStep(nx.sheet)}?item=${encodeURIComponent(nx.item.id)}" title="Aller au point suivant à renseigner (${where}) : point sans réponse, ou P / NC sans observation"><span class="as-fl">À renseigner</span><small>${left} restant${left > 1 ? 's' : ''} · ${where}</small></a>`;
 }
 
 /* ---------- Modules et encadrés ---------- */

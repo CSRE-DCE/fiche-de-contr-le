@@ -3,7 +3,7 @@
   S1  « Coter C les points restants » d'une section : fenêtre listant les points sans cote, tous cochés ; un point
       décoché reste vide, les autres passent à C (attribués à l'agent, inscrits au journal) ; jamais un point majeur
       ni un point déjà coté ; réglage Administration › Saisie sur le terrain : bouton retiré et cotation refusée.
-  S2  « À renseigner (N) » (pied d'écran) : premier point sans réponse de la feuille, puis le suivant à chaque appui,
+  S2  « À renseigner » (pied d’écran, nombre de points restants) : premier point sans réponse de la feuille, puis le suivant à chaque appui,
       d'une feuille à l'autre ; tout renseigné ⇒ « Tout est renseigné » vers les signatures.
   S3  Clôture en un parcours : « Terminer et signer » sur une tournée en cours (heure de fin enregistrée à la
       signature), puis signature du représentant ⇒ « Valider et verrouiller » proposé aussitôt.
@@ -105,7 +105,7 @@ def test_point_suivant_a_renseigner(page, app_url):
     aid = tour['id']
     goto_hash(page, f'#/audit/{aid}/feuille-2')
     todo = page.locator('#nextTodo')
-    assert re.search(r'À renseigner \(\d+\)', todo.inner_text()), todo.inner_text()
+    assert re.search(r'À renseigner\s+\d+ restants · ', todo.inner_text()), todo.inner_text()
     f2 = [i for i in sheet_items(page, aid, '2') if i['kind'] == 'conformity' and not i['status']]
     href = todo.get_attribute('href')
     assert href.endswith('/feuille-2?item=' + f2[0]['id'].replace('@', '%40')) or href.endswith('/feuille-2?item=' + f2[0]['id']), href
@@ -116,9 +116,9 @@ def test_point_suivant_a_renseigner(page, app_url):
     nxt = page.locator('#nextTodo').get_attribute('href')
     assert ('item=' + f2[1]['id']) in nxt.replace('%40', '@'), nxt
     # Réponse au point ciblé : il sort du décompte
-    before = int(re.search(r'\((\d+)\)', page.inner_text('#nextTodo')).group(1))
+    before = int(re.search(r'(\d+) restant', page.inner_text('#nextTodo')).group(1))
     page.click(f'[id={attr("row-" + f2[0]["id"])}] [data-act=resp][data-value="C"]')
-    page.wait_for_function("(n) => { const m = /\\((\\d+)\\)/.exec(document.querySelector('#nextTodo')?.textContent || ''); return m && Number(m[1]) === n - 1; }", arg=before)
+    page.wait_for_function("(n) => { const m = /(\\d+) restant/.exec(document.querySelector('#nextTodo')?.textContent || ''); return m && Number(m[1]) === n - 1; }", arg=before)
 
     # Tout renseigné : « Tout est renseigné » vers les signatures
     answer_required(page, aid)
