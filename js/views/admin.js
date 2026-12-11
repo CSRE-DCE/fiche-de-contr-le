@@ -60,6 +60,18 @@ function gradingCard(org) {
 }
 
 /**
+ * Saisie sur le terrain (administrateur) : cotation groupée « Conforme » des sections (bouton « Coter C les points
+ * restants » ; points cochés par le contrôleur, points majeurs et points en alerte exclus). Active par défaut ;
+ * réglage de l'organisation, transmis à l'autre tablette avec le prochain fichier d'échange.
+ */
+function fieldEntryCard(org) {
+  const on = org.bulkConform !== false;
+  return html`<div class="card" id="fieldEntryCard"><h2>Saisie sur le terrain</h2>
+    <label class="check ${on ? 'sel' : ''}"><input type="checkbox" id="bulkConform" data-change="set-bulk" ${on ? 'checked' : ''}> Proposer « Coter C les points restants » dans chaque section des feuilles</label>
+    <p class="note">Le contrôleur voit la liste des points encore sans cote, tous cochés ; il décoche ceux qu’il n’a pas vérifiés. Les points majeurs (×2) et les points en alerte se cotent toujours un par un. Chaque cotation groupée est inscrite au journal. Le bouton « À renseigner » du bas de l’écran (point suivant sans réponse) reste toujours disponible.</p></div>`;
+}
+
+/**
  * Agent de la tablette (les deux modes) : « Ajouter un agent » = NOUVEAU profil (nom, prénom, initiales, profil,
  * identifiant proposé, mot de passe choisi et saisi deux fois par l'agent) ; modification d'un profil (nom, prénom,
  * initiales, profil, actif ; nouveau mot de passe sur cette tablette). Profil antérieur sans prénom ni nom séparés :
@@ -254,6 +266,7 @@ export default {
         <p class="note">Le même mot de passe d’échange sur toutes les tablettes de l’équipe : il chiffre les fichiers (Quick Share, Bluetooth, e-mail, Teams, clé USB). Un changement de profil ou de statut d’un agent reçu dans un fichier n’est appliqué d’office que si le fichier a été envoyé par un administrateur de cette tablette ; sinon il attend votre validation (ci-dessus).</p></div>` : ''}
       ${can('settings.manage') ? logoCard(org) : ''}
       ${can('settings.manage') ? gradingCard(org) : ''}
+      ${can('settings.manage') ? fieldEntryCard(org) : ''}
       ${can('settings.manage') ? html`<div class="card"><h2>Paramètres de l’organisation</h2><form id="setf"><div class="grid2">${SETTINGS.map(([key, l, t]) => field(l, html`<input name="${key}" type="${t === 'number' ? 'number' : 'text'}" value="${org[key] ?? ''}">`))}</div>
         <button class="btn primary" type="button" data-act="save-settings">Enregistrer les paramètres</button></form></div>` : ''}
       <div class="card"><h2>Données et stockage</h2>${kv([['Stockage utilisé', est ? `${fmtBytes(est.usage)} sur ${fmtBytes(est.quota)}` : 'inconnu'], ['Stockage persistant', persisted === true ? 'oui (protégé contre l’effacement automatique)' : persisted === false ? 'non garanti' : 'inconnu'], ['Audits', String(store.count('audit'))], ['Médias', String(store.count('media'))], ['Entrées de journal', String(store.count('trail'))], ['Agents de cette tablette', local.map(u => u.name).join(', ')]])}
@@ -362,6 +375,12 @@ export default {
       try { await setDeviceRevoked(el.dataset.id, false); toast('Appareil réactivé', 'ok'); this.refresh(); } catch (e) { toast(errText(e), 'err', 6000); }
     },
     /** Logo : image choisie → aperçu (en-tête, feuilles, connexion) → « Utiliser ce logo ». */
+    async 'set-bulk'(el) {
+      const on = !!el.checked;
+      await saveOrgSettings({ bulkConform: on }, on ? 'Cotation groupée « Conforme » proposée sur les feuilles' : 'Cotation groupée « Conforme » désactivée');
+      toast(on ? 'Cotation groupée « Conforme » proposée' : 'Cotation groupée « Conforme » désactivée', 'ok');
+      this.refresh();
+    },
     async 'logo-pick'(el) {
       const file = el.files?.[0];
       el.value = '';

@@ -69,7 +69,10 @@ export function baseReferential() {
     reportFooter: 'Document généré par la PWA d’audit des prestations de prélèvement — enregistrement qualité.',
     // Seuils d'appréciation de la note sur 20 (js/domain/grading.js) : ≥ gradeGood « Satisfaisant », ≥ gradeFair
     // « À améliorer », sinon « Insuffisant » ; modifiables en Administration, figés dans chaque tournée signée.
-    gradeGood: 16, gradeFair: 12
+    gradeGood: 16, gradeFair: 12,
+    // Saisie simplifiée sur le terrain (Administration › Saisie sur le terrain) : bouton « Coter C les points restants »
+    // des sections (points cochés par le contrôleur, points majeurs et points en alerte exclus).
+    bulkConform: true
   }];
   // Réseaux de surveillance (codes enregistrés sur les stations et les campagnes) : contenu déterministe.
   const network = defaultNetworks();

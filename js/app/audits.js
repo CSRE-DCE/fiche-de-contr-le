@@ -1096,6 +1096,31 @@ export async function copyPreviousStation(audit, instanceKey, { reason = null } 
   return { count: plan.copies.length, prev: plan.prev };
 }
 
+/**
+ * Cotation groupée « Conforme » (saisie simplifiée sur le terrain, réglage org « bulkConform », actif par défaut) : les
+ * points `itemIds` cochés par le contrôleur dans la fenêtre de confirmation reçoivent le statut C. Seuls les points
+ * ENCORE SANS STATUT changent (jamais une réponse existante) ; valeur et observation éventuelles sont conservées ;
+ * chaque cotation est attribuée à l'agent connecté et le journal garde le libellé de la section. Refusée sur une
+ * tournée signée, verrouillée ou annulée. Retourne le nombre de points cotés.
+ */
+export async function bulkConform(audit, itemIds, { label = '' } = {}) {
+  const cur = store.get('audit', audit.id);
+  if (orgSettings().bulkConform === false) throw new Error('La cotation groupée « Conforme » est désactivée (Administration › Saisie sur le terrain).');
+  if (cur.lock?.lockedAt || cur.signatures?.auditor) throw new Error('Tournée signée : la cotation groupée n’est plus possible.');
+  if (cur.status === 'abandonne') throw new Error('Tournée annulée.');
+  const ids = [...new Set(itemIds || [])].filter(id => !cur.responses?.[id]?.status);
+  if (!ids.length) return 0;
+  const stamp = sessionStamp(nowISO());
+  await updateAudit(cur, a => {
+    for (const id of ids) {
+      const n = { ...(a.responses[id] || {}), status: 'C', ...stamp };
+      delete n.copiedFrom;
+      a.responses[id] = n;
+    }
+  }, { reason: `Cotation groupée « Conforme »${label ? ` (${label})` : ''} : ${ids.length} point${ids.length > 1 ? 's' : ''}` });
+  return ids.length;
+}
+
 /* ---------- Échantillons ---------- */
 export function sampleIdFor(audit, index) {
   const pattern = orgSettings().sampleIdPattern || '{AUDIT}-E{NN}';

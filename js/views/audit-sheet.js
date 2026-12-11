@@ -55,15 +55,16 @@ import {
 import { isMajorItem, GRADE_STATES, thresholdsText } from '../domain/grading.js';
 import { RESPONSES, itemInput, fieldShown, SHEET_CONCLUSIONS, CODE_TYPES, auditDate, formatValue, auditKindLabel, auditTimeTexts } from '../domain/model.js';
 import {
-  isSheetGrid, isAnswered, allowedResponses, needsJustification, sectionHeaders, sheetStoreKey, suggestedValue, groupSheets, isEnteredResponse, stationKeyOf,
+  isSheetGrid, isAnswered, isAnswerable, allowedResponses, needsJustification, sectionHeaders, sheetStoreKey, suggestedValue, groupSheets, isEnteredResponse, stationKeyOf,
   orderedParts, partsText, partLabel
 } from '../domain/grids.js';
 import { calibrationStatus } from '../domain/rules.js';
 import { agentInitials } from '../domain/permissions.js';
 import {
   addStation, removeStation, updateSheet, setResponse, auditMedia, auditTypeOf, stationLabel, tourControllers, tourAgents, entriesByAgent, canJoinAudit,
-  joinTour, addController, removeController, linkExtra, previousStationPlan, copyPreviousStation, auditState, setStationParts, stationPartsOf
+  joinTour, addController, removeController, linkExtra, previousStationPlan, copyPreviousStation, auditState, setStationParts, stationPartsOf, bulkConform
 } from '../app/audits.js';
+import { orgSettings } from '../app/settings.js';
 import { linkProposal, sourceInfo, LINK_GROUPS } from '../domain/links.js';
 import { alertBox, documentsCard, signaturesStep, deviationChips, findItem, allowClear, cancelTourButton, cancelTourBlock, cancelledBanner, tourOperatorsCard, openOperatorForm } from './audit-modules.js';
 import { setTourOperator } from '../app/operators.js';
@@ -325,13 +326,89 @@ function itemsBlock(c, sh, sections, { boxed = false, noCol = true, merged = fal
   // l'avenant n° 1) sont précédées d'un intertitre.
   const groupTitle = (s, i) => merged && i >= 2 && s.title ? s.title : '';
   const rows = sections.map((s, i) => html`${groupTitle(s, i) ? html`<tr class="is-group"><td colspan="${o.cols}">${s.title}</td></tr>` : ''}${s.items.map(it => tableRow(c, it, o))}`);
+  const bulk = full ? bulkButton(c, sh, sections, items) : '';
   const cards = sections.map((s, i) => html`${groupTitle(s, i) ? html`<h4 class="as-group">${s.title}</h4>` : ''}${s.items.map(it => itemCard(c, it, o))}`);
-  return html`<div class="st-wrap st-only-wide${boxed ? ' boxed' : ''}"><table class="st-table${full ? '' : ' is-value'}">
+  return html`${bulk}<div class="st-wrap st-only-wide${boxed ? ' boxed' : ''}"><table class="st-table${full ? '' : ' is-value'}">
       <thead><tr>${noCol ? html`<th class="c-no" scope="col">${headers.no}</th>` : ''}<th class="c-label" scope="col">${headers.label}</th>${hasShort ? html`<th class="c-short" scope="col">${headers.short}</th>` : ''}<th class="c-value" scope="col">${splitParen(headers.value)}</th>${full ? statusHeadCells() : ''}${full ? html`<th class="c-obs" scope="col">${splitParen(headers.obs)}</th>` : ''}</tr></thead>
       <tbody>${rows}</tbody></table></div>
     <div class="st-cards st-only-narrow">${cards}</div>`;
 }
 const splitParen = s => { const t = String(s || ''), k = t.indexOf(' ('); return k > 0 ? html`${t.slice(0, k)} <small>${t.slice(k + 1)}</small>` : t; };
+
+/* ---------- Saisie simplifiée : cotation groupée « Conforme » ---------- */
+/** La cotation groupée est-elle proposée sur cette tournée ? (réglage de l'organisation, tournée modifiable non signée) */
+const bulkAllowed = c => c.editable && !c.locked && c.audit.status !== 'abandonne' && !c.audit.signatures?.auditor && orgSettings().bulkConform !== false;
+/**
+ * Points d'un bloc que « Coter C les points restants » peut proposer : critère de conformité encore SANS statut, C
+ * autorisé ; jamais un point majeur (×2 : coté un par un) ni un point portant une alerte (température, étalonnage…).
+ */
+function bulkCandidates(c, items) {
+  if (!bulkAllowed(c)) return [];
+  const seen = new Set();
+  return items.filter(it => {
+    if (seen.has(it.id)) return false;
+    seen.add(it.id);
+    return it.kind === 'conformity' && !c.audit.responses?.[it.id]?.status && allowedResponses(it).includes('C')
+      && !isMajorItem(it, c.scoring) && !c.st.alerts.some(a => a.itemId === it.id);
+  });
+}
+/** Libellé d'un bloc de points (journal, fenêtre de confirmation) : feuille, section, station. */
+function blockLabel(c, sh, sections) {
+  const sec = sections.length === 1 && sections[0].title ? ` — ${sections[0].no ? sections[0].no + '. ' : ''}${sections[0].title}` : '';
+  return `${sh.tab || sh.title}${sec}${sh.station && c.multi ? ` — ${sh.station.name}` : ''}`;
+}
+/** Bouton « Coter C les points restants » d'un bloc (deux points ou plus à coter). */
+function bulkButton(c, sh, sections, items) {
+  const list = bulkCandidates(c, items);
+  if (list.length < 2) return '';
+  const majors = items.filter(it => it.kind === 'conformity' && !c.audit.responses?.[it.id]?.status && isMajorItem(it, c.scoring)).length;
+  return html`<div class="as-bulk"><button type="button" class="btn ghost sm as-bulk-btn" data-act="bulk-c" data-items="${list.map(it => it.id).join(',')}" data-label="${blockLabel(c, sh, sections)}"><span class="ic">${icon('check')}</span>Coter C les ${list.length} points restants…</button>${majors ? html`<span class="note">${majors} point${majors > 1 ? 's' : ''} majeur${majors > 1 ? 's' : ''} à coter un par un.</span>` : ''}</div>`;
+}
+
+/* ---------- Saisie simplifiée : « Point suivant à renseigner » ---------- */
+/** Point restant à renseigner : critère sans réponse (conformité ou obligatoire), ou P / NC sans l'observation obligatoire. */
+function isPending(c, it) {
+  if (!isAnswerable(it) || (it.kind !== 'conformity' && !it.required)) return false;
+  const r = c.audit.responses?.[it.id];
+  const n = c.st.counts?.[it.id] || 0;
+  if (!isAnswered(it, n ? { ...(r || {}), mediaCount: n } : r)) return true;
+  return needsJustification(it, r) && blankStr(r?.comment);
+}
+/** Nombre de points restant à renseigner dans la tournée (chaque point compté une fois). */
+function pendingCount(c) {
+  const seen = new Set();
+  let n = 0;
+  for (const sh of c.model.linear) for (const it of sh.items) if (!seen.has(it.id)) { seen.add(it.id); if (isPending(c, it)) n++; }
+  return n;
+}
+/**
+ * Prochain point à renseigner après la position courante (feuille affichée et point ciblé par « ?item= »), dans
+ * l'ordre des onglets (F2, puis les feuilles de chaque station), en revenant au début : {sheet, item} ou null.
+ */
+function nextPending(c, cur, qItem) {
+  const L = c.model.linear, n = L.length;
+  if (!n) return null;
+  const ci = L.findIndex(sh => sheetStep(sh) === cur);
+  const pos = ci >= 0 && qItem ? L[ci].items.findIndex(i => i.id === qItem) : -1;
+  for (let k = 0; k <= n; k++) {
+    if (k === n && (ci < 0 || pos < 0)) break;
+    const sh = L[((ci < 0 ? 0 : ci) + k) % n];
+    const items = k === 0 && pos >= 0 ? sh.items.slice(pos + 1) : k === n ? sh.items.slice(0, pos + 1) : sh.items;
+    const it = items.find(i => isPending(c, i));
+    if (it) return { sheet: sh, item: it };
+  }
+  return null;
+}
+/** Bouton central du pied d'écran : « À renseigner » (point suivant) ou, tout étant renseigné, « Signatures ». */
+function pendingButton(c, cur, qItem) {
+  if (!c.editable || c.locked || c.audit.status === 'abandonne' || c.audit.signatures?.auditor) return '';
+  const left = pendingCount(c);
+  if (!left) return cur === 'signatures' ? '' : html`<a class="btn ok lg as-next-todo" href="#/audit/${c.audit.id}/signatures" title="Tous les points sont renseignés : contrôle avant clôture et signatures"><span class="as-fl">${icon('check', { size: 18 })} Tout est renseigné</span><small>Signatures</small></a>`;
+  const nx = nextPending(c, cur, qItem);
+  if (!nx) return '';
+  const where = `${nx.item.no ? nx.item.no + ' · ' : ''}${nx.sheet.tab || nx.sheet.title}${nx.sheet.station && c.multi ? ' · ' + nx.sheet.station.name : ''}`;
+  return html`<a class="btn accent lg as-next-todo" id="nextTodo" href="#/audit/${c.audit.id}/${sheetStep(nx.sheet)}?item=${encodeURIComponent(nx.item.id)}" title="Aller au point suivant à renseigner (${where}) : point sans réponse, ou P / NC sans observation"><span class="as-fl">À renseigner (${left})</span><small>${where}</small></a>`;
+}
 
 /* ---------- Modules et encadrés ---------- */
 /** Appareils de mesure de F4 (donnée de TOURNÉE : audit.sheets['4'].instruments) + agents du prestataire (station). */
@@ -680,12 +757,13 @@ function stepLabel(c, id) {
   if (!sh) return '';
   return `${sh.index} · ${sh.tab || sh.title}${sh.station && c.multi ? ` (${sh.station.name})` : ''}`;
 }
-function footerNav(c, cur) {
+function footerNav(c, cur, qItem = null) {
   const i = c.model.order.indexOf(cur);
   const prev = i > 0 ? c.model.order[i - 1] : null;
   const next = i >= 0 && i < c.model.order.length - 1 ? c.model.order[i + 1] : cur === 'infos' ? c.model.order[0] : null;
   return html`<div class="audit-footer as-footer">
     ${prev ? html`<a class="btn ghost lg" href="#/audit/${c.audit.id}/${prev}"><span class="as-fl">◀ Précédent</span><small>${stepLabel(c, prev)}</small></a>` : html`<a class="btn ghost lg" href="#/"><span class="as-fl">◀ Accueil</span></a>`}
+    ${pendingButton(c, cur, qItem)}
     ${next ? html`<a class="btn primary lg" href="#/audit/${c.audit.id}/${next}"><span class="as-fl">Suivant ▶</span><small>${stepLabel(c, next)}</small></a>` : ''}
   </div>`;
 }
@@ -759,7 +837,7 @@ export async function renderSheetAudit({ audit, st, step, q = {}, editable, lock
     ${!editable && !locked && audit.status !== 'abandonne' && !c.joinable ? html`<div class="banner info">Lecture seule : tournée ${deName(c.controllersText)}${namesList(c.controllers.map(x => x.name))}.</div>` : ''}
     ${cancelledBanner(audit)}
     <div class="as-body as-step-${cur.startsWith('feuille-') ? 'sheet' : cur}">${body}</div>
-    ${footerNav(c, cur)}`;
+    ${footerNav(c, cur, q.item || null)}`;
   return { html: out, step: cur, stationKey: curKey, siteId };
 }
 
@@ -930,6 +1008,37 @@ export const sheetHandlers = {
     try {
       const r = await copyPreviousStation(audit, el.dataset.sheet, { reason: this.amendReason });
       toast(`${r.count} réponse${r.count > 1 ? 's' : ''} reprise${r.count > 1 ? 's' : ''} de la station ${r.prev.index + 1} (${r.prev.name}) : à vérifier`, 'ok', 5000);
+    } catch (e) { toast(e.message, 'err', 6000); return; }
+    await refreshKeep(this);
+  },
+  /**
+   * « Coter C les points restants » d'une section : fenêtre listant les points encore sans statut (points majeurs et
+   * points en alerte exclus), tous cochés ; le contrôleur décoche ceux qu'il cotera autrement, puis valide.
+   */
+  async 'bulk-c'(el) {
+    const audit = store.get('audit', this.params.id);
+    const st = auditState(audit);
+    const byId = new Map(st.sheets.flatMap(sh => sh.items).map(it => [it.id, it]));
+    const items = String(el.dataset.items || '').split(',').map(id => byId.get(id)).filter(it => it && !audit.responses?.[it.id]?.status);
+    if (!items.length) { toast('Plus aucun point à coter dans cette section.', '', 3000); await refreshKeep(this); return; }
+    const label = el.dataset.label || '';
+    const m = openModal({
+      title: 'Coter « Conforme » les points restants',
+      body: html`<p class="note">${label}</p>
+        <p>Les points cochés reçoivent la cote <b>C</b> (conforme). Décochez ceux que vous n’avez pas vérifiés ou qui appellent une autre cote : ils restent à coter un par un. Les points majeurs (×2) et les points en alerte ne sont jamais cotés en groupe.</p>
+        <div class="checks as-bulk-list">${items.map(it => html`<label class="check sel"><input type="checkbox" value="${it.id}" checked data-bulk-item><span><b>${it.no || ''}</b> ${it.label}</span></label>`)}</div>`,
+      actions: [{ label: 'Annuler', act: 'no' }, { label: 'Coter C les points cochés', cls: 'primary', act: 'yes', id: 'bulkOk' }],
+      handlers: {
+        yes() { this.close([...this.root.querySelectorAll('[data-bulk-item]:checked')].map(x => x.value)); },
+        no() { this.close(null); }
+      }
+    });
+    m.root.addEventListener('change', e => { const lab = e.target.closest?.('label.check'); if (lab) lab.classList.toggle('sel', e.target.checked); });
+    const ids = await m.result;
+    if (!ids?.length) return;
+    try {
+      const n = await bulkConform(audit, ids, { label });
+      toast(`${n} point${n > 1 ? 's' : ''} coté${n > 1 ? 's' : ''} C`, 'ok', 3000);
     } catch (e) { toast(e.message, 'err', 6000); return; }
     await refreshKeep(this);
   },

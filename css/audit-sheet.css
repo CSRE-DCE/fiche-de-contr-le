@@ -149,6 +149,11 @@
 .as-rep .as-rep-row>.as-from{order:3}
 .st-table td.c-value>.as-from,.st-rc-value>.as-from{display:flex;width:fit-content}
 .as-copyprev{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0;padding:8px 12px;border:1.5px dashed var(--th-line);border-radius:10px;background:var(--th-light)}
+/* Saisie simplifiée : « Coter C les points restants » (section) et liste de la fenêtre de confirmation */
+.as-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 6px}
+.as-bulk .note{margin:0}
+.as-bulk-list{display:grid;gap:6px;max-height:min(52vh,460px);overflow:auto}
+.as-bulk-list .check{align-items:flex-start}
 .as-copyprev .note{margin:0;flex:1 1 18em}
 /* Coordonnées X / Y : système (UTM 22N RGFG95 / UTM 21N) sur sa propre ligne, conversion en 22N et alerte de cohérence */
 .st-fields.is-xy>.st-field.is-srs{flex-basis:100%}
@@ -297,6 +302,7 @@ table.as-sum .n-g{text-align:center;width:6.5em;white-space:nowrap}
 
 /* ---------- Pied de navigation ---------- */
 .as-footer .btn{flex-direction:column;gap:0;line-height:1.15}
+.as-footer .as-next-todo{flex:1.25}
 .as-footer .btn small{display:block;font-size:12px;font-weight:600;opacity:.85;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .as-fl{white-space:nowrap}
 
@@ -307,7 +313,7 @@ body.sun textarea.as-obs.need{border-bottom-color:#8a0000!important}
 
 /* ---------- Impression : feuille seule ---------- */
 @media print{
-  .as-top,.as-tabs,.as-f1-actions,.as-tools,.as-help,.as-now,.as-suggest,.as-link-choices,.as-copyprev,.st-gps,.as-footer,.tour-stations{display:none!important}
+  .as-top,.as-tabs,.as-f1-actions,.as-tools,.as-help,.as-now,.as-suggest,.as-link-choices,.as-copyprev,.as-bulk,.st-gps,.as-footer,.tour-stations{display:none!important}
   .as-hd-full{display:block!important}.as-hd-compact{display:none!important}
   .as-frame .st-table textarea{max-height:none}
   .as-lined{background:none;border-bottom:1px dotted #8ea9c3!important}

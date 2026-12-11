@@ -28,6 +28,19 @@ const amendKey = id => `${session.user?.id}:${session.unlockedAt}:${id}`;
 const issueKey = e => `${e.itemId || ''}|${e.field || ''}|${e.message}`;
 const blockingIssues = audit => auditState(audit).validation.filter(v => v.level === 'error');
 
+/**
+ * Clôture en un parcours : les deux signatures recueillies (ou le refus motivé du représentant), « Valider et
+ * verrouiller » est proposé aussitôt ; « Plus tard » laisse le bouton de l'écran Signatures.
+ */
+async function offerLock(id) {
+  const a = store.get('audit', id);
+  if (!a?.signatures?.auditor || !a.signatures.provider || a.lock?.lockedAt || !canEditAudit(a)) return;
+  const ok = await confirmDialog({ title: 'Valider et verrouiller l’audit', message: 'Les deux signatures sont recueillies. Le verrouillage scelle le contenu (empreinte SHA-256) : toute modification ultérieure exigera un motif et sera historisée. Verrouiller maintenant ?', okLabel: 'Valider et verrouiller', cancelLabel: 'Plus tard' });
+  if (!ok) return;
+  try { await lockAudit(store.get('audit', id)); toast('Audit signé et verrouillé 🔒', 'ok'); }
+  catch (e) { toast(e.message, 'err', 6000); }
+}
+
 const STEP_FIXED = { identification: '🪪 Identification', ecarts: '⚠️ Écarts', synthese: '📊 Synthèse', signatures: '✍️ Signatures' };
 
 function stepsOf(st) {
@@ -348,11 +361,17 @@ export default {
       const { signaturePad } = await import('../ui/signature.js');
       const audit = store.get('audit', this.params.id);
       const sheets = isSheetAudit(audit);
+      // Tournée encore en cours : « Terminer et signer » — heure de fin enregistrée juste avant la signature.
+      const open = audit.status === 'en_cours';
+      if (open && blockingIssues(audit).length) { toast('Complétez d’abord les points bloquants du contrôle avant clôture.', 'err', 5000); return; }
       const s = await signaturePad({ title: sheets ? 'Signature du contrôleur OEG' : 'Signature de l’auditeur', signer: session.user.name, statement: sheets ? `Je certifie l’exactitude des constats consignés dans la présente tournée (contrôleurs : ${controllersLabel(audit)}).` : 'Je certifie l’exactitude des constats consignés dans le présent audit.' });
       if (!s) return;
-      try { await signAudit(store.get('audit', this.params.id), 'auditor', { ...s, name: session.user.name, fn: sheets ? 'Contrôleur OEG' : 'Auditeur' }); }
-      catch (e) { toast(e.message, 'err', 5000); return; }
-      toast(sheets ? 'Signature du contrôleur enregistrée' : 'Signature de l’auditeur enregistrée', 'ok'); this.refresh();
+      try {
+        if (store.get('audit', this.params.id).status === 'en_cours') await finishAudit(store.get('audit', this.params.id));
+        await signAudit(store.get('audit', this.params.id), 'auditor', { ...s, name: session.user.name, fn: sheets ? 'Contrôleur OEG' : 'Auditeur' });
+      } catch (e) { toast(e.message, 'err', 5000); this.refresh(); return; }
+      const what = sheets ? 'signature du contrôleur enregistrée' : 'signature de l’auditeur enregistrée';
+      toast(open ? `Audit terminé (heure de fin enregistrée) — ${what}` : what[0].toUpperCase() + what.slice(1), 'ok'); this.refresh();
     },
     async 'sign-provider'() {
       const name = document.getElementById('repName')?.value.trim(), fn = document.getElementById('repFn')?.value.trim();
@@ -361,13 +380,16 @@ export default {
       const s = await signaturePad({ title: 'Signature du représentant du prestataire', signer: `${name}${fn ? ' — ' + fn : ''}`, statement: 'Je reconnais avoir pris connaissance des constats de l’audit.' });
       if (!s) return;
       await signAudit(store.get('audit', this.params.id), 'provider', { ...s, name, fn });
-      toast('Signature du représentant enregistrée', 'ok'); this.refresh();
+      toast('Signature du représentant enregistrée', 'ok');
+      await offerLock(this.params.id);
+      this.refresh();
     },
     async 'refuse-provider'() {
       const name = document.getElementById('repName')?.value.trim();
       const reason = await promptDialog({ title: 'Refus ou absence de signature', label: 'Motif (refus, représentant absent, impossibilité…)', required: true });
       if (!reason) return;
       await signAudit(store.get('audit', this.params.id), 'provider', { name, refused: true, comment: reason });
+      await offerLock(this.params.id);
       this.refresh();
     },
     async lock() {
